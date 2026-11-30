@@ -3,7 +3,8 @@ import { Config, Effect, Result, Schema } from "effect"
 
 const ChoiceSchema = Schema.Record(Schema.String, Schema.Struct({
 	action: Schema.Literals(["action", "delegate"]),
-	criteria: Schema.String
+	criteria: Schema.String,
+	agent: Schema.optional(Schema.String)
 }))
 
 const JevRouterSchema = Schema.Struct({
