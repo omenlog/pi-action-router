@@ -3,10 +3,15 @@ import {
   type ExtensionAPI,
   type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type { ClassifierApi, ClassifierContext, ClassifierModel } from "@earendil-works/pi-ai";
+import type {
+  ClassifierApi,
+  ClassifierContext,
+  ClassifierModel,
+  ClassifierResult,
+} from "@earendil-works/pi-ai";
 import { Box, Markdown, parseColor, Spacer, Text } from "@earendil-works/pi-tui";
 import { Effect, Result, Context, Fiber } from "effect";
-import { getConfigs, type ActionRouterConfig } from "./config.ts";
+import { getConfigs } from "./config.ts";
 import { run, type DelegationStartError, type RunningDelegation } from "./delegation.ts";
 import { LazyArg } from "effect/Function";
 import registerSubagentExtension from "pi-subagents";
@@ -36,6 +41,11 @@ interface RouterOutput {
   status: string;
 }
 
+interface SubagentRoute {
+  readonly criteria: string;
+  readonly agent: string;
+}
+
 function shouldRouteInput(
   event: {
     text: string;
@@ -52,16 +62,24 @@ function shouldRouteInput(
   return Boolean(text) && !text.startsWith("/");
 }
 
-function getRouteKey(answer: unknown): string | undefined {
-  if (!answer || typeof answer !== "object") return undefined;
-  const choice = (answer as { choice?: unknown }).choice;
-  return typeof choice === "string" ? choice : undefined;
+function getRouteDecision(
+  response: ClassifierResult,
+): { route: string; delegationProbability: number } | undefined {
+  const route = response.answers.route;
+  const shouldDelegate = response.answers.shouldDelegate;
+  if (route?.type !== "choice" || shouldDelegate?.type !== "bool") return undefined;
+
+  return {
+    route: route.choice,
+    delegationProbability: shouldDelegate.probability,
+  };
 }
 
 export default function (pi: ExtensionAPI) {
   registerSubagentExtension(pi);
   let criteria: Record<string, string> | undefined;
-  let choices: ActionRouterConfig["choices"] | undefined;
+  let routes: Readonly<Record<string, SubagentRoute>> | undefined;
+  let threshold: number | undefined;
   let jev: ClassifierModel<ClassifierApi> | undefined;
   // let sessionActive = false;
   const activeSubagents = new Map<string, RunningDelegation & { fiber: Fiber.Fiber<any> }>();
@@ -96,7 +114,7 @@ export default function (pi: ExtensionAPI) {
       try: () => ctx.modelRegistry.classify(classifier, args),
       catch: (error) =>
         `Jev request failed: ${error instanceof Error ? error.message : String(error)}`,
-    }).pipe(Effect.map((response) => getRouteKey(response.answers.route)));
+    }).pipe(Effect.map(getRouteDecision));
   }
 
   pi.on("session_start", (_, ctx) => {
@@ -108,9 +126,12 @@ export default function (pi: ExtensionAPI) {
     }
 
     const configs = configsResult.success;
-    choices = configs.router.choices;
+    const router = configs.router;
+
+    routes = router.actions.subagents.routes;
+    threshold = router.classifier.threshold;
     criteria = Object.fromEntries(
-      Object.entries(configs.router.choices).map(([name, choice]) => [name, choice.criteria]),
+      Object.entries(routes).map(([name, route]) => [name, route.criteria]),
     );
     jev = ctx.modelRegistry.findOfType("classifier", "typesafe", "jev-latest");
     if (!jev) error(ctx, "Jev classifier is unavailable; configure TYPESAFE_API_KEY");
@@ -131,18 +152,32 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("input", async (event, ctx) => {
     const extension = Effect.gen(function* () {
-      if (!shouldRouteInput(event, ctx) || !criteria || !choices || !jev)
+      if (!shouldRouteInput(event, ctx) || !criteria || !routes || threshold === undefined || !jev)
         return { action: "continue" };
       const routeCriteria = criteria;
-      const routeChoices = choices;
+      const routeConfigs = routes;
+      const delegationThreshold = threshold;
       const classifier = jev;
 
       const classifierArgs = {
-        state: { input: event.text },
+        state: {
+          input: event.text,
+          subagentRoutes: routeCriteria,
+        },
         questions: {
+          shouldDelegate: {
+            type: "bool" as const,
+            instructions:
+              "Does `input` clearly match at least one specialized route in `subagentRoutes`?",
+            criteria: {
+              true: "The task is clearly covered by at least one specialized subagent route.",
+              false:
+                "The task is general, mixed, ambiguous, or not clearly covered by a specialized subagent route.",
+            },
+          },
           route: {
             type: "choice" as const,
-            instructions: "Which configured route best matches the user's request in `input`?",
+            instructions: "Which specialized subagent route best matches `input`?",
             criteria: routeCriteria,
           },
         },
@@ -151,16 +186,18 @@ export default function (pi: ExtensionAPI) {
         Effect.catch((message) => Effect.sync(() => error(ctx, message))),
       );
 
-      const routeKey = yield* request;
-      if (!routeKey || routeKey === "main") return { action: "continue" };
+      const decision = yield* request;
+      if (!decision || decision.delegationProbability < delegationThreshold)
+        return { action: "continue" };
 
-      const choice = routeChoices[routeKey];
-      if (!choice || choice.action !== "delegate" || !choice.agent) {
-        error(ctx, `Route ${routeKey} does not name a delegate agent`);
+      const route = routeConfigs[decision.route];
+      if (!route?.agent) {
+        error(ctx, `Subagent route ${decision.route} does not name an agent`);
         return { action: "continue" };
       }
 
-      const agent = choice.agent;
+      const routeKey = decision.route;
+      const agent = route.agent;
       const subagent = yield* Subagent;
       const delegation = yield* subagent.run(pi, ctx, agent, event.text.trim());
 

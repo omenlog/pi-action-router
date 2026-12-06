@@ -1,21 +1,21 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Config, Effect, Result, Schema } from "effect";
 
-const ChoiceSchema = Schema.Record(
-  Schema.String,
-  Schema.Struct({
-    action: Schema.Literals(["action", "delegate"]),
-    criteria: Schema.String,
-    agent: Schema.optional(Schema.String),
-  }),
-);
-
-const ActionRouterSchema = Schema.Struct({
-  threshold: Schema.Finite,
-  choices: ChoiceSchema,
+const SubagentRouteSchema = Schema.Struct({
+  criteria: Schema.String,
+  agent: Schema.String,
 });
 
-export type ActionRouterConfig = Schema.Schema.Type<typeof ActionRouterSchema>;
+const ActionRouterSchema = Schema.Struct({
+  classifier: Schema.Struct({
+    threshold: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+  }),
+  actions: Schema.Struct({
+    subagents: Schema.Struct({
+      routes: Schema.Record(Schema.String, SubagentRouteSchema).check(Schema.isMinProperties(1)),
+    }),
+  }),
+});
 
 const TYPESAFE_API_KEY = "TYPESAFE_API_KEY";
 
