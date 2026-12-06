@@ -10,12 +10,12 @@ const ChoiceSchema = Schema.Record(
   }),
 );
 
-const JevRouterSchema = Schema.Struct({
+const ActionRouterSchema = Schema.Struct({
   threshold: Schema.Finite,
   choices: ChoiceSchema,
 });
 
-export type JevRouterConfig = Schema.Schema.Type<typeof JevRouterSchema>;
+export type ActionRouterConfig = Schema.Schema.Type<typeof ActionRouterSchema>;
 
 const TYPESAFE_API_KEY = "TYPESAFE_API_KEY";
 
@@ -25,12 +25,12 @@ function getApiKey() {
 }
 
 function getSettings(pi: ExtensionAPI) {
-  const decoder = Schema.decodeUnknownResult(JevRouterSchema);
+  const decoder = Schema.decodeUnknownResult(ActionRouterSchema);
   const piSettings = pi.getSettings() as {
-    jevRouter?: unknown;
+    actionRouter?: unknown;
   };
 
-  return decoder(piSettings.jevRouter);
+  return decoder(piSettings.actionRouter);
 }
 
 export function getConfigs(pi: ExtensionAPI) {
@@ -39,9 +39,9 @@ export function getConfigs(pi: ExtensionAPI) {
       getApiKey(),
       (error) => `TYPESAFE_API_KEY is required: ${error.message}`,
     ),
-    jev: Result.mapError(
+    router: Result.mapError(
       getSettings(pi),
-      (error) => `Invalid jevRouter settings\n${error.message}`,
+      (error) => `Invalid actionRouter settings\n${error.message}`,
     ),
   });
 }

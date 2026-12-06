@@ -6,7 +6,7 @@ import {
 import type { ClassifierApi, ClassifierContext, ClassifierModel } from "@earendil-works/pi-ai";
 import { Box, Markdown, parseColor, Spacer, Text } from "@earendil-works/pi-tui";
 import { Effect, Result, Context, Fiber } from "effect";
-import { getConfigs, type JevRouterConfig } from "./config.ts";
+import { getConfigs, type ActionRouterConfig } from "./config.ts";
 import { run, type DelegationStartError, type RunningDelegation } from "./delegation.ts";
 import { LazyArg } from "effect/Function";
 import registerSubagentExtension from "pi-subagents";
@@ -27,7 +27,7 @@ class Subagent extends Context.Service<
   }
 >()("SubagentService") {}
 
-const OUTPUT_ENTRY = "jev-router-output";
+const OUTPUT_ENTRY = "action-router-output";
 
 interface RouterOutput {
   route: string;
@@ -61,14 +61,14 @@ function getRouteKey(answer: unknown): string | undefined {
 export default function (pi: ExtensionAPI) {
   registerSubagentExtension(pi);
   let criteria: Record<string, string> | undefined;
-  let choices: JevRouterConfig["choices"] | undefined;
+  let choices: ActionRouterConfig["choices"] | undefined;
   let jev: ClassifierModel<ClassifierApi> | undefined;
   // let sessionActive = false;
   const activeSubagents = new Map<string, RunningDelegation & { fiber: Fiber.Fiber<any> }>();
 
   pi.registerEntryRenderer<RouterOutput>(OUTPUT_ENTRY, (entry, _options, theme) => {
     const data = entry.data;
-    if (!data) return new Text(theme.fg("error", "Invalid Jev router output"), 0, 0);
+    if (!data) return new Text(theme.fg("error", "Invalid action router output"), 0, 0);
     const icon = data.status === "completed" ? theme.fg("success", "✓") : theme.fg("error", "✗");
     const title = theme.bold(`Jev → ${data.route.toUpperCase()}`);
     const details = theme.fg("dim", `(${data.agent}, ${data.status})`);
@@ -100,7 +100,6 @@ export default function (pi: ExtensionAPI) {
   }
 
   pi.on("session_start", (_, ctx) => {
-    // sessionActive = true;
     const configsResult = getConfigs(pi);
 
     if (Result.isFailure(configsResult)) {
@@ -109,9 +108,9 @@ export default function (pi: ExtensionAPI) {
     }
 
     const configs = configsResult.success;
-    choices = configs.jev.choices;
+    choices = configs.router.choices;
     criteria = Object.fromEntries(
-      Object.entries(configs.jev.choices).map(([name, choice]) => [name, choice.criteria]),
+      Object.entries(configs.router.choices).map(([name, choice]) => [name, choice.criteria]),
     );
     jev = ctx.modelRegistry.findOfType("classifier", "typesafe", "jev-latest");
     if (!jev) error(ctx, "Jev classifier is unavailable; configure TYPESAFE_API_KEY");
@@ -124,7 +123,7 @@ export default function (pi: ExtensionAPI) {
 
     for (const delegation of delegations) {
       delegation.cancel();
-      ctx.ui.setStatus(`jev-router-${delegation.subagentId}`, undefined);
+      ctx.ui.setStatus(`action-router-${delegation.subagentId}`, undefined);
     }
 
     activeSubagents.clear();
@@ -180,7 +179,7 @@ export default function (pi: ExtensionAPI) {
         Effect.ensuring(
           Effect.sync(() => {
             activeSubagents.delete(delegation.subagentId);
-            ctx.ui.setStatus(`jev-router-${delegation.subagentId}`, undefined);
+            ctx.ui.setStatus(`action-router-${delegation.subagentId}`, undefined);
           }),
         ),
         Effect.forkDetach,
@@ -189,7 +188,7 @@ export default function (pi: ExtensionAPI) {
       // storing current session data
       activeSubagents.set(delegation.subagentId, { ...delegation, fiber });
 
-      ctx.ui.setStatus(`jev-router-${delegation.subagentId}`, `Running ${agent} subagent...`);
+      ctx.ui.setStatus(`action-router-${delegation.subagentId}`, `Running ${agent} subagent...`);
 
       return { action: "handled" as const };
     });
@@ -198,7 +197,7 @@ export default function (pi: ExtensionAPI) {
       Effect.catch((failure) =>
         Effect.sync(() => {
           error(ctx, failure.message);
-          ctx.ui.setStatus("jev-router", undefined);
+          ctx.ui.setStatus("action-router", undefined);
           return { action: "continue" as const };
         }),
       ),

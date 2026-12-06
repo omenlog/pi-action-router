@@ -1,49 +1,72 @@
-# Jev Subagent Router
+# Pi Action Router
 
-A Pi-Bolt extension that classifies each new text task with Jev and either keeps it in the parent agent or delegates it to a specialist using [pi-subagents](https://github.com/nicobailon/pi-subagents) internally.
+A classifier-driven action router for Pi. It classifies each new text task with Jev and selects a configured route.
 
-Configured routes:
+## Current support
 
-- `main` — continue in the parent agent.
-- `lint` and `typecheck` — run `.pi/agents/lint-agent.md`.
-- `test` — run `.pi/agents/testing-agent.md`.
-- `general_question` — run `.pi/agents/general-question-agent.md` for context-free factual questions and lightweight web checks.
+At present, the only supported routed action is **agent delegation**:
 
-Delegated output is stored as a custom session entry, so it is visible in the transcript without being added to the parent model context.
+- `action: "action"` — continue handling the task in the parent agent.
+- `action: "delegate"` — delegate the task to a configured agent through [pi-subagents](https://github.com/nicobailon/pi-subagents).
+
+The package uses [pi-subagents](https://github.com/nicobailon/pi-subagents) internally as a pinned runtime dependency. 
+It does not bundle agent definitions: delegated agent names are resolved from the consumer's normal pi-subagents configuration, such as `.pi/agents/` or `~/.pi/agent/agents/`.
+
+Delegated output is stored as a custom session entry, so it remains visible in the transcript without being added to the parent model context.
 
 ## Setup
 
-The project loads this extension through `.pi/settings.json`. It uses [pi-subagents](https://github.com/nicobailon/pi-subagents) internally as a pinned runtime dependency, so no separate npm installation is required.
-
-Install dependencies with pnpm and provide the Jev credential:
+Install the package through Pi:
 
 ```sh
-pnpm install
+pi install npm:pi-action-router
 ```
 
-Then:
+Provide the Jev credential:
 
 ```sh
 export TYPESAFE_API_KEY="..."
-pi-bolt
 ```
 
-Without the key or Jev classifier, tasks continue to the parent agent.
+Configure routes under `actionRouter` in the user or project Pi settings:
+
+```json
+{
+  "actionRouter": {
+    "threshold": 0.7,
+    "choices": {
+      "main": {
+        "action": "action",
+        "criteria": "Tasks that should continue in the parent agent."
+      },
+      "lint": {
+        "action": "delegate",
+        "agent": "lint-agent",
+        "criteria": "Linting, formatting, or static-analysis tasks."
+      }
+    }
+  }
+}
+```
+
+The delegated agent must exist in the consumer's agent configuration. Without the API key, Jev classifier, or valid router configuration, tasks continue in the parent agent.
 
 ## Execution flow
 
 1. Ignore commands, images, streaming inputs, extension-generated inputs, and print mode.
 2. Ask Jev which configured route best matches the input.
-3. Continue normally for `main`.
+3. Continue normally for the parent route.
 4. For a delegated route, start the configured agent in a fresh context.
 5. As soon as pi-subagents accepts the request, mark the original input as handled and leave the parent thread available for more messages.
 6. Display the subagent result asynchronously when it finishes.
 
-If pi-subagents cannot start the child, the task falls back to the parent agent. If a child starts and later fails, its failure is displayed rather than automatically repeating the task in the parent.
+If pi-subagents cannot start the child, the task falls back to the parent agent. 
+If a child starts and later fails, its failure is displayed rather than automatically repeating the task in the parent.
 
 ## Development
 
 ```sh
+pnpm install
 pnpm lint
 pnpm test
 pnpm typecheck
