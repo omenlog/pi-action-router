@@ -9,6 +9,7 @@ import { Effect, Result, Context, Fiber } from "effect";
 import { getConfigs, type JevRouterConfig } from "./config.ts";
 import { run, type DelegationStartError, type RunningDelegation } from "./delegation.ts";
 import { LazyArg } from "effect/Function";
+import registerSubagentExtension from "pi-subagents";
 
 type Program = Effect.Effect<any, never, never>;
 
@@ -58,6 +59,7 @@ function getRouteKey(answer: unknown): string | undefined {
 }
 
 export default function (pi: ExtensionAPI) {
+  registerSubagentExtension(pi);
   let criteria: Record<string, string> | undefined;
   let choices: JevRouterConfig["choices"] | undefined;
   let jev: ClassifierModel<ClassifierApi> | undefined;
