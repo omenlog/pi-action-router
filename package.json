@@ -2,6 +2,9 @@
   "name": "pi-router",
   "version": "0.1.0",
   "type": "module",
+  "files": [
+    "src"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
