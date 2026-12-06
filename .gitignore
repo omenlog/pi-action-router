@@ -4,5 +4,6 @@
 # Local Pi and agent configuration
 .pi/
 .agents/
+skills-lock.json
 
 node_modules/
