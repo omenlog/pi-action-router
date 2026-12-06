@@ -1,10 +1,11 @@
 {
-  "name": "pi-router",
+  "name": "pi-action-router",
   "version": "0.1.0",
-  "type": "module",
+  "description": "Classifier-driven action routing for Pi, including configurable subagent delegation.",
   "files": [
     "src"
   ],
+  "type": "module",
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
