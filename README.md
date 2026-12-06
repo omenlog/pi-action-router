@@ -53,6 +53,23 @@ The delegated agent must exist in the consumer's agent configuration. Without th
 
 ## Execution flow
 
+```mermaid
+flowchart TD
+    A[New text input] --> B{Eligible input?}
+    B -- No: command, image, stream,<br/>extension input, or print mode --> C[Continue in parent]
+    B -- Yes --> D[Jev classifies configured routes]
+    D --> E{Route matches threshold?}
+    E -- No --> C
+    E -- Yes --> F[Start configured pi-subagents agent<br/>in a fresh context]
+    F --> G{Child started?}
+    G -- No --> C
+    G -- Yes --> H[Mark input handled; parent remains available]
+    H --> I[Display child result asynchronously]
+    I --> J{Child succeeded?}
+    J -- Yes --> K[Store result as a custom session entry]
+    J -- No --> L[Display child failure]
+```
+
 1. Ignore commands, images, streaming inputs, extension-generated inputs, and print mode.
 2. Ask Jev whether the input matches any configured subagent route and which route fits best.
 3. Continue in the parent when the delegation probability is below `classifier.threshold`.
