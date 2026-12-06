@@ -9,6 +9,8 @@ At present, the only supported routed action is **subagent delegation** through 
 The package uses [pi-subagents](https://github.com/nicobailon/pi-subagents) internally as a pinned runtime dependency.
 It does not bundle agent definitions: delegated agent names are resolved from the consumer's normal pi-subagents configuration, such as `.pi/agents/` or `~/.pi/agent/agents/`.
 
+> **Pi-Bolt compatibility:** Pi-Bolt 1.4 bundles Pi 1.7. This package therefore pins `pi-subagents` to `0.89.2` and its development Pi SDK packages to `1.7.0`. Do not upgrade either set independently until Pi-Bolt updates its bundled Pi runtime; mixing them with Pi 1.8 can fail when a subagent starts with `Export named 'decodePrintableKey' not found`.
+
 Delegated output is stored as a custom session entry, so it remains visible in the transcript without being added to the parent model context.
 
 ## Setup

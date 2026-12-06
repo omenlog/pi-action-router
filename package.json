@@ -17,11 +17,12 @@
   },
   "dependencies": {
     "effect": "^4.1.6",
-    "pi-subagents": "0.90.0"
+    "pi-subagents": "0.89.2"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "^1.6.1",
-    "@earendil-works/pi-tui": "^1.6.1",
+    "@earendil-works/pi-ai": "1.7.0",
+    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@earendil-works/pi-tui": "1.7.0",
     "@effect/tsgo": "0.73.7",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.95.0",
