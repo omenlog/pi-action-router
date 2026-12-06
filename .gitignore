@@ -1,4 +1,8 @@
 # Local environment secrets
 .env
 
+# Local Pi and agent configuration
+.pi/
+.agents/
+
 node_modules/
